@@ -15,13 +15,24 @@ import (
 
 var (
 	configPath = "/etc/wikid.toml"
+	verbose    bool
 )
 
 func init() {
 	flag.StringVar(&configPath, "config", configPath, "path to the config")
+	flag.BoolVar(&verbose, "v", verbose, "increase verbosity")
 }
 
 func main() {
+	flag.Parse()
+	lvl := slog.LevelInfo
+	if verbose {
+		lvl = slog.LevelDebug
+	}
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		AddSource: true,
+		Level:     lvl,
+	})))
 	var cfg Config
 	meta, err := toml.DecodeFile(configPath, &cfg)
 	if err != nil {
@@ -49,12 +60,12 @@ func main() {
 		fatal(err)
 	}
 	defer r.Close()
-	var h http.Handler = http.FileServerFS(r.FS())
+	var base http.Handler = http.FileServerFS(r.FS())
 	// middlewares
-	h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, stop := context.WithTimeout(ctx, 15*time.Second)
 		defer stop()
-		h.ServeHTTP(w, r.WithContext(ctx))
+		base.ServeHTTP(w, r.WithContext(ctx))
 		slog.Debug("handled", "path", r.URL.Path)
 	})
 
@@ -62,6 +73,7 @@ func main() {
 	go func() {
 		errc <- http.Serve(l, h)
 	}()
+
 	slog.Info("started")
 	select {
 	case err = <-errc:
