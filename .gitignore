@@ -1,0 +1,6 @@
+.idea
+dev.toml
+go.work
+go.work.sum
+.vscode
+*.exe

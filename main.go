@@ -54,18 +54,21 @@ func main() {
 		syscall.SIGTERM,
 	)
 	defer stop()
+	ctx = withConfig(ctx, cfg)
 
 	r, err := os.OpenRoot(cfg.Content)
 	if err != nil {
 		fatal(err)
 	}
 	defer r.Close()
-	var base http.Handler = http.FileServerFS(r.FS())
+
+	mux := http.NewServeMux()
+	mux.Handle("", http.FileServerFS(r.FS()))
 	// middlewares
-	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, stop := context.WithTimeout(ctx, 15*time.Second)
 		defer stop()
-		base.ServeHTTP(w, r.WithContext(ctx))
+		mux.ServeHTTP(w, r.WithContext(ctx))
 		slog.Debug("handled", "path", r.URL.Path)
 	})
 
