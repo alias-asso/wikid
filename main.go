@@ -14,6 +14,8 @@ import (
 	"golang.org/x/oauth2"
 )
 
+var version = "dev"
+
 var (
 	configPath = "/etc/wikid.toml"
 	verbose    bool
@@ -42,7 +44,7 @@ func main() {
 	for _, k := range meta.Undecoded() {
 		slog.Warn("undecoded key", "key", k)
 	}
-	slog.Info("starting...")
+	slog.Info("starting...", "version", version)
 	l, err := cfg.Listen()
 	if err != nil {
 		fatal(err)
